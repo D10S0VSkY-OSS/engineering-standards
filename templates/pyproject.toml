@@ -1,0 +1,78 @@
+[project]
+name = "demo"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["kibo-fwk[uvicorn,resilience]>=0.2.1,<0.3"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/demo"]
+
+[dependency-groups]
+dev = ["pytest", "pytest-asyncio", "pytest-cov", "ruff", "ty", "import-linter", "detect-secrets"]
+
+[tool.importlinter]
+root_package = "demo"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Layers: infrastructure -> application -> domain"
+type = "layers"
+layers = ["infrastructure", "application", "domain"]
+containers = ["demo.billing", "demo.orders"]
+
+[[tool.importlinter.contracts]]
+name = "Contexts do not import each other"
+type = "independence"
+modules = ["demo.billing", "demo.orders"]
+
+[[tool.importlinter.contracts]]
+name = "shared_kernel does not know the contexts"
+type = "forbidden"
+source_modules = ["demo.shared_kernel"]
+forbidden_modules = ["demo.billing", "demo.orders", "demo.composition"]
+
+[[tool.importlinter.contracts]]
+name = "domain and application do not know the technology"
+type = "forbidden"
+source_modules = ["demo.*.domain", "demo.*.application"]
+forbidden_modules = ["fastapi", "starlette", "sqlalchemy", "celery", "httpx", "redis", "boto3"]
+allow_indirect_imports = true
+
+[tool.ruff.lint]
+extend-select = ["TID251"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"fastapi.FastAPI".msg = "Use kibo_fwk.http.service.create_service_app"
+"pydantic_settings.BaseSettings".msg = "Use kibo_fwk.settings.KiboSettings"
+"os.environ".msg = "Use a KiboSettings class"
+"os.getenv".msg = "Use a KiboSettings class"
+"requests".msg = "Use kibo_fwk.resilience.ResilientAsyncClient"
+"httpx.get".msg = "Use kibo_fwk.resilience.ResilientAsyncClient"
+"httpx.post".msg = "Use kibo_fwk.resilience.ResilientAsyncClient"
+"httpx.AsyncClient".msg = "Create it only in composition, wrapped in ResilientAsyncClient"
+"tenacity".msg = "Use kibo_fwk.resilience.resilient_call"
+
+[tool.ruff.lint.per-file-ignores]
+"src/*/composition/**" = ["TID251"]
+"tests/**" = ["TID251"]
+
+[tool.kibo.limits]
+paths = ["src", "tests"]
+max_file_lines = 300
+max_function_lines = 50
+max_line_length = 100
+debt = []
+
+[tool.kibo.complexity]
+paths = ["src"]
+max = 10
+
+[tool.kibo.duplication]
+paths = ["src"]
+
+[tool.kibo.security]
+paths = ["src"]
